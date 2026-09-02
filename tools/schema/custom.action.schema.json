@@ -49,6 +49,7 @@
                 "CloseCloudShellAction",
                 "CloseGameAction",
                 "CountDownAction",
+                "DailyRewardTelegramScreenshot",
                 "DeliveryJobsResolveOngoingDepotAction",
                 "ERROR",
                 "EssenceFilterAfterBattleInventoryCommitAction",
