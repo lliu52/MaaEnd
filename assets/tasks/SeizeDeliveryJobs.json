@@ -7,6 +7,7 @@
             "entry": "SeizeDeliveryJobsMain",
             "option": [
                 "SeizeDeliveryJobsReward",
+                "SeizeDeliveryJobsRefreshLimit",
                 "SeizeDeliveryJobsCommissionSource",
                 "SeizeDeliveryJobsPostProcessing"
             ],
@@ -58,7 +59,9 @@
                     "pipeline_override": {
                         "__SeizeDeliveryJobsRecoOrigin": {
                             "expected": [
-                                "武陵城"
+                                "武陵城",
+                                "Wuling City",
+                                "무릉성"
                             ]
                         }
                     }
@@ -73,7 +76,10 @@
                         "__SeizeDeliveryJobsRecoOrigin": {
                             "expected": [
                                 "试验园区",
-                                "實驗園區"
+                                "實驗園區",
+                                "実験区域",
+                                "Test Area",
+                                "실험 구역"
                             ]
                         }
                     }
@@ -89,7 +95,12 @@
                             "expected": [
                                 "武陵城",
                                 "试验园区",
-                                "實驗園區"
+                                "實驗園區",
+                                "Wuling City",
+                                "実験区域",
+                                "Test Area",
+                                "무릉성",
+                                "실험 구역"
                             ]
                         }
                     }
@@ -117,6 +128,9 @@
                             "enabled": true
                         },
                         "SeizeDeliveryJobsEndpointFilter": {
+                            "enabled": true
+                        },
+                        "SeizeDeliveryJobsPrepareAtDijiang": {
                             "enabled": true
                         }
                     }
@@ -193,6 +207,9 @@
                         },
                         "SeizeDeliveryJobsEndpointFilter": {
                             "enabled": true
+                        },
+                        "SeizeDeliveryJobsPrepareAtDijiang": {
+                            "enabled": true
                         }
                     }
                 }
@@ -258,6 +275,9 @@
                             "enabled": true
                         },
                         "SeizeDeliveryJobsEndpointFilter": {
+                            "enabled": true
+                        },
+                        "SeizeDeliveryJobsPrepareAtDijiang": {
                             "enabled": true
                         }
                     }
@@ -376,6 +396,25 @@
                     }
                 }
             ]
+        },
+        "SeizeDeliveryJobsRefreshLimit": {
+            "type": "input",
+            "label": "$task.SeizeDeliveryJobsRefreshLimit.label",
+            "inputs": [
+                {
+                    "name": "Limit",
+                    "label": "$task.SeizeDeliveryJobsRefreshLimit.inputs.Limit.label",
+                    "default": "100",
+                    "pipeline_type": "int",
+                    "verify": "^([1-9]\\d{0,2}|1\\d{3}|2000)$",
+                    "pattern_msg": "$task.SeizeDeliveryJobsRefreshLimit.inputs.Limit.pattern_msg"
+                }
+            ],
+            "pipeline_override": {
+                "SeizeDeliveryJobsRefreshHit": {
+                    "max_hit": "{Limit}"
+                }
+            }
         },
         "SeizeDeliveryJobsRepeatCount": {
             "type": "select",
