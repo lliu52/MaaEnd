@@ -17,15 +17,16 @@ struct MapPosition
     double y = 0.0;
     double score = 0.0;
     int sliceIndex = 0;
-    double angle = 0.0;
+    double angle = 0.0; // 当前帧角色朝向，负值表示未识别到；定位成功不保证朝向可用。
     long long latencyMs = 0;
-    bool isHeld = false;
 };
 
 struct MapLocatorConfig
 {
     std::string mapResourceDir;
     std::string yoloModelPath;
+    // 摄像机朝向参考配对分类器；路径为空表示未部署。预处理由 C++ 执行，不需要模型文件。
+    std::string cameraOrientationRefModelPath;
     int yoloThreads = 1;
 };
 
@@ -43,12 +44,22 @@ struct SearchHint
 
 struct LocateOptions
 {
-    double loc_threshold = 0.55;      // 最低分数线
+    double loc_threshold = 0.55;      // 低于此分先跑第二策略和提示窗, 仍无更高峰则照样交付
     double yolo_threshold = 0.70;
     bool force_global_search = false; // 是否强制放弃当前追踪，进行全局全图搜
     int max_lost_frames = 3;          // 允许丢失追踪的帧数
     std::string expected_zone_id;     // 非空时仅接受该区域的定位结果
     std::vector<SearchHint> search_hints;
+    // 镜头方位角先验（北为 0 度）；只在预期方向存在真实双峰候选时消歧。
+    // 仅供 C++ 调用方控制，不暴露为 Recognition 参数：它必须是一次观测，取值只能是「上一次成功识别到的
+    // 镜头方位角」。由 MapNavigator 在镜头朝向导航、Navigate 相位、且自那次观测以来没有任何转向指令时
+    // 填入（见 NavigationStateMachine::CaptureCurrentPosition 的朝向纪元判据），不能用目标角度或未落地的
+    // 转向量推算——那是指令，不是观测。
+    std::optional<double> camera_heading_prior;
+    // 仅供 C++ 调用方控制；镜头朝向导航可关闭，不暴露为 Recognition 参数。
+    bool reject_occluded_frames = true;
+    // 精确接近读取已通过现有校验的本帧匹配坐标，不使用静止锁定或 HOLD；不改变内部追踪。
+    bool precise_position = false;
 
     MEO_JSONIZATION(
         MEO_OPT loc_threshold,
@@ -70,11 +81,21 @@ enum class LocateStatus
     NotInitialized
 };
 
+// 摄像机朝向识别结果：rot ∈ [0,360)，confidence ∈ [0,1]。与角色箭头朝向
+// （MapPosition.angle）识别目标无关，独立输出，不参与定位内部逻辑。
+struct CameraOrientation
+{
+    double rot = 0.0;
+    double confidence = 0.0;
+};
+
 struct LocateResult
 {
     LocateStatus status;
     std::optional<MapPosition> position;
-    std::string debugMessage; // 用于向 Pipeline 输出日志
+    std::string debugMessage;  // 用于向 Pipeline 输出日志
+    std::optional<CameraOrientation> camRot;
+    std::optional<double> rot; // 当前帧角色朝向，不依赖位置是否识别成功。
 };
 
 enum class GlobalSearchMode
@@ -228,7 +249,7 @@ struct TrackingConfig
 struct MatchConfig
 {
     int fineSearchRadius = 40;   // 精搜半径(px)
-    double passThreshold = 0.55; // 全局搜索及格线, 容忍UI遮挡+光影
+    double passThreshold = 0.55; // 低于此分先跑第二策略和提示窗, 仍无更高峰则照样交付
     double yoloConfThreshold = 0.60;
 };
 
@@ -243,6 +264,7 @@ struct ImageProcessingConfig
     int whiteDilate;
     int colorDilate;
     bool useHsvWhiteMask;
+    int whiteMaskFloor = 255; // 三通道均不低于此值按白色图标剔除
 };
 
 } // namespace maplocator

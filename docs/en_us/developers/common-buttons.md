@@ -73,13 +73,13 @@
 
 ---
 
-## CancelButton
+## WhiteCancelButton
 
 **Description**: General cancel button with text, white background, and **X-shaped** icon.
 
-<!-- Screenshot: docs/developers/images/common-buttons/CancelButton.png -->
+<!-- Screenshot: docs/developers/images/common-buttons/WhiteCancelButton.png -->
 
-![CancelButton](https://github.com/user-attachments/assets/849665ba-661e-4838-b30b-faedb3cba652)
+![WhiteCancelButton](https://github.com/user-attachments/assets/849665ba-661e-4838-b30b-faedb3cba652)
 
 | Item | Description |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -90,20 +90,54 @@
 
 ---
 
+## GrayCancelButton
+
+**Description**: General cancel button with text, **gray background**, and **X-shaped** icon.
+
+<!-- Screenshot: tests/MaaEndTestset/Win32/Official_CN/四号谷地_地区建设_仓储节点_送货任务_确认转交.png -->
+
+![GrayCancelButton](https://raw.githubusercontent.com/MaaEnd/MaaEndTestset/main/Win32/Official_CN/%E5%9B%9B%E5%8F%B7%E8%B0%B7%E5%9C%B0_%E5%9C%B0%E5%8C%BA%E5%BB%BA%E8%AE%BE_%E4%BB%93%E5%82%A8%E8%8A%82%E7%82%B9_%E9%80%81%E8%B4%A7%E4%BB%BB%E5%8A%A1_%E7%A1%AE%E8%AE%A4%E8%BD%AC%E4%BA%A4.png)
+
+| Item | Description |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Recognition Method** | `And`: first locate the gray button background via color matching (`GrayButtonBackground`), then perform template matching (X icon) within the background ROI, matching normal → Hover state in short-circuit order, and finally use the background box as the click target (`box_index` selects the background box). |
+| **Search Range** | **Full-screen search**, with no fixed ROI. Buttons of this type appearing anywhere on the screen will be recognized and clicked. |
+| **Action** | Single click, followed by an 80ms freeze wait. |
+| **Usage Condition** | Use when a cancel button with **gray background + X icon** appears on the interface. For example, the gray cancel button beside the yellow confirm button in a "Confirm?" dialog; using this node avoids accidentally clicking confirm. |
+
+---
+
 ## TeleportButton
 
-**Description**: Teleport button, fixed in the lower right area of the screen.
+**Description**: Teleport button, located in the lower right corner of the **map interface**.
 
 <!-- Screenshot: docs/developers/images/common-buttons/TeleportButton.png -->
 
 ![TeleportButton](https://github.com/user-attachments/assets/f1b0e309-e587-4bbd-89c8-7828e1d861db)
 
 | Item | Description |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Recognition Method** | Perform template matching within the fixed ROI `[1181, 611, 94, 102]` (720p, blue area), supporting normal and Hover states. |
-| **Search Range** | **Restricted area** ROI `[1181, 611, 94, 102]` (720p). It only recognizes within the blue area, and identical buttons appearing in other positions will not be clicked. |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Recognition Method** | `And`: first confirm the map interface via `SceneManager/MapMissionReminder.png`, then match the white confirmation button templates (normal and Hover states) within ROI `[1160, 600, 120, 120]` (720p). |
+| **Search Range** | **Restricted area** ROI `[1160, 600, 120, 120]` (720p); only effective on the map interface. |
 | **Action** | Single click. |
-| **Usage Condition** | Use only when the **teleport button appears at this fixed position** (approximate area starting at 1181,611 in the lower right corner, 94x102). If the interface layout or button position is different, do not reference this node. Define the ROI and templates yourself. |
+| **Usage Condition** | Use when the teleport button in the lower right corner must be clicked on the map interface. If the button sits elsewhere (for example the quick-teleport button), use `QuickTeleportButton`. |
+
+---
+
+## QuickTeleportButton
+
+**Description**: Quick-teleport button, sitting to the left of the teleport button in the lower right corner of the map interface.
+
+<!-- Screenshot: tests/MaaEndTestset/Win32/Official_CN/武陵_地图_拍摄巨兽心脏_前往传送.png -->
+
+![QuickTeleportButton](https://raw.githubusercontent.com/MaaEnd/MaaEndTestset/main/Win32/Official_CN/%E6%AD%A6%E9%99%B5_%E5%9C%B0%E5%9B%BE_%E6%8B%8D%E6%91%84%E5%B7%A8%E5%85%BD%E5%BF%83%E8%84%8F_%E5%89%8D%E5%BE%80%E4%BC%A0%E9%80%81.png)
+
+| Item | Description |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Recognition Method** | Same as `TeleportButton`, with button ROI `[1000, 600, 120, 120]` (720p) and threshold 0.87. |
+| **Search Range** | **Restricted area** ROI `[1000, 600, 120, 120]` (720p); only effective on the map interface. |
+| **Action** | Single click. |
+| **Usage Condition** | Use when "Go to teleport" must be clicked on the map interface (it pans the map viewport to the target teleport point); usually followed by a click on `TeleportButton` to finish the teleport. |
 
 ---
 
@@ -166,8 +200,10 @@
 | `WhiteConfirmButtonType2` | Confirm button with white background + checkmark icon |
 | `YellowConfirmButtonType1` | Confirm button with yellow background + circular ring icon |
 | `YellowConfirmButtonType2` | Confirm button with yellow background + checkmark icon |
-| `CancelButton` | Cancel button with white background + X icon |
-| `TeleportButton` | Teleport button at the fixed position in the lower right corner |
+| `WhiteCancelButton` | Cancel button with white background + X icon |
+| `GrayCancelButton` | Cancel button with gray background + X icon |
+| `TeleportButton` | Teleport button in the lower right corner of the map interface |
+| `QuickTeleportButton` | Quick-teleport button to the left of it on the map interface |
 | `CloseRewardsButton` | Checkmark close button in the lower middle of the reward interface |
 | `CloseButtonType1` | Upper right X that only closes the interface (freezes under ESC) |
 | `CloseButtonType2` | Universal upper right X for closing the interface or ESC (use this to avoid freezes when ESC may appear) |

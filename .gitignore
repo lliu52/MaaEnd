@@ -429,8 +429,10 @@ FodyWeavers.xsd
 # Local History for Visual Studio Code
 .history/
 
-# Claude Code
+# Coding Agents
 .claude/*
+.sisyphus/
+.workbuddy*/
 
 # Windows Installer files from build outputs
 *.cab
@@ -457,6 +459,7 @@ install/
 maafw/*
 mxu*
 deps
+deps-android
 3rdparty
 
 config
@@ -485,5 +488,11 @@ venv/
 # maa-tools
 tests/maatools
 
-# oh-my-opencode
-.sisyphus/
+# Android 客户端：agent 产物在子模块外，必须在这里忽略
+Android/agent-dist/
+*.jks
+*.jks.b64
+
+# 精简数据的原始形态（只带世界坐标）：`uv run zmdmap fetch` 下载或 `uv run zmdmap generate`
+# 本地生成，再由 fetch 的投影步骤换算成入库的 data/*.json
+tools/zmdmap/data/raw/

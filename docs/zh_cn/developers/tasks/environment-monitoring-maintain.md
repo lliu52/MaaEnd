@@ -2,7 +2,7 @@
 
 本文说明 `EnvironmentMonitoring`（环境监测）任务的 Pipeline 组织、路线数据、终端分组、自动生成机制及新观察点的接入方式。
 
-环境监测的核心特点是 **「数据驱动 + 模板批量生成」**：每个观察点对应的 Pipeline JSON 不直接手写，而是通过 [`@joebao/maa-pipeline-generate`](https://www.npmjs.com/package/@joebao/maa-pipeline-generate) 工具，将 `tools/pipeline-generate/EnvironmentMonitoring/` 下的模板/路线配置和 `tools/pipeline-generate/data/environment_monitoring.json` 批量渲染到 `assets/resource/pipeline/EnvironmentMonitoring/` 中。维护工作的重心在 **生成配置与 zmdmap 精简游戏数据**，而不是手改 JSON。
+环境监测的核心特点是 **「数据驱动 + 模板批量生成」**：每个观察点对应的 Pipeline JSON 不直接手写，而是通过 [`@joebao/maa-pipeline-generate`](https://www.npmjs.com/package/@joebao/maa-pipeline-generate) 工具，将 `tools/pipeline-generate/EnvironmentMonitoring/` 下的模板/路线配置和 `tools/zmdmap/data/environment_monitoring.json` 批量渲染到 `assets/resource/pipeline/EnvironmentMonitoring/` 中。维护工作的重心在 **生成配置与 zmdmap 精简游戏数据**，而不是手改 JSON。
 
 > [!WARNING]
 >
@@ -31,7 +31,7 @@
 | 路线解析逻辑 | `tools/pipeline-generate/EnvironmentMonitoring/generator/route-resolver.mjs` | 将 `routes.json` 条目解析为模板需要的寻路识别/动作参数，并统一处理未适配降级 |
 | 规范化任务模型 | `tools/pipeline-generate/EnvironmentMonitoring/generator/model.mjs` | 统一读取 zmdmap 精简游戏数据与 `routes.json`，生成路线和终端模板共享的观察点任务模型 |
 | 终端列表数据 | `tools/pipeline-generate/EnvironmentMonitoring/generator/terminals-data.mjs` | 从 `model.mjs` 的规范化任务和自动派生的终端列表生成各终端 `next` |
-| zmdmap 精简游戏数据 | `tools/pipeline-generate/data/environment_monitoring.json` | zmdmap 数据 CI 从 TableCfg 裁剪并发布的终端、观察点及五语言名称；MaaEnd 通过 `pnpm fetch:zmdmap` 更新 |
+| zmdmap 精简游戏数据 | `tools/zmdmap/data/environment_monitoring.json` | zmdmap 数据 CI 从 TableCfg 裁剪并发布的终端、观察点及五语言名称；MaaEnd 通过 `pnpm fetch:zmdmap` 更新 |
 | 生成器配置 | `tools/pipeline-generate/EnvironmentMonitoring/generator/config.json` | 单观察点输出配置：`outputPattern: "${Station}/${Id}.json"` |
 | 终端生成器配置 | `tools/pipeline-generate/EnvironmentMonitoring/generator/terminals-config.json` | 合并到单文件的终端输出配置：`outputFile: "Terminals.json"` |
 | 多语言文案 | `assets/locales/interface/*.json` | `task.EnvironmentMonitoring.*` 的 label / description（任务级；观察点名走 OCR） |
@@ -181,7 +181,7 @@ MysteriousCryptidGraffiti         → 谜之生物的涂鸦
 | `CameraScanAction` | 公共镜头扫描动作；参数与扫描顺序固定在 `TakePhoto.json` 和 Go Service 中，不需要路线配置 |
 | `OcrReplace` | 由 `routes.json[*].Replace` 透传到 `Check${Id}Text.replace` 与 `In${Id}Mission.replace`；用于按任务配置任务列表和任务详情页 OCR 的易混字符替换，不影响路线是否已适配的判断 |
 | `ExpectedText` | 由 `environment_monitoring.json` 的 `mission.names` 自动展开（5 语言，英文转柔性正则） |
-| `InExpectedText` | 由 `environment_monitoring.json` 的 `mission.shot_target_names` 自动展开 |
+| `InExpectedText` | 由 `environment_monitoring.json` 的 `mission.shot_target_names` 自动展开；其中的引号与撇号统一放宽为可缺省的任意单字符 `.?`（位于末尾的直接去掉），避免移动端 OCR 认不出引号导致拍照标题匹配失败 |
 | `TrackOrGoToNext` / `AfterTrackNext` / `AfterAlreadyTrackedNext` | 由 `data.mjs` 根据路线是否完整及 `QuickTeleport` 自动决定：默认进入 `GoTo${Id}`；快捷传送时，开始追踪后等待任务地图，已追踪则先点击定位图标打开任务地图；未适配时进入 `${Id}NotAdapted` |
 | `GoToNext` / `AfterTeleportDescription` / `AfterTeleportNext` | 由 `data.mjs` 根据传送入口和路线类型自动决定：传送后直拍始终执行真实传送，配置 `Heading` 时先进入 `GoTo${Id}Move` 调整朝向，否则直接进入 `${Id}TakePhoto`；寻路路线传送后直接进入 `GoTo${Id}Move` |
 
@@ -271,7 +271,7 @@ pnpm exec maa-pipeline-generate --config terminals-config.json
 
 ### 1. 更新游戏数据
 
-运行 `pnpm fetch:zmdmap`，会按 `tools/pipeline-generate/data/version.txt` 检查 zmdmap 数据版本，并在版本变化时下载 `tools/pipeline-generate/data/environment_monitoring.json`。原始 TableCfg 的解析由 zmdmap 数据 CI 中的 `data/scripts/environment_monitoring_data.py` 完成，不属于 MaaEnd 日常生成流程。
+运行 `pnpm fetch:zmdmap`，会按 `tools/zmdmap/data/version.txt` 检查 zmdmap 数据版本，并在版本变化时下载 `tools/zmdmap/data/environment_monitoring.json`。原始 TableCfg 的解析在 `tools/zmdmap/datasets/environment_monitoring.py`，由 zmdmap 数据 CI 克隆本仓库后跑 `uv run zmdmap generate` 完成，不属于 MaaEnd 日常生成流程。
 
 ### 2. 检查路线适配状态
 

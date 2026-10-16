@@ -34,7 +34,8 @@
                     ],
                     "target_deck_y": 87.27
                 }
-            ]
+            ],
+            "yaw": 300
         },
         {
             "source_id": "deliver_target_map01_lv005_03",
@@ -64,7 +65,8 @@
         {
             "source_id": "deliver_target_map01_lv006_03",
             "name": "莫莉",
-            "depot_id": "domain_1_lv006_depot_1"
+            "depot_id": "domain_1_lv006_depot_1",
+            "verify_name": true
         },
         {
             "source_id": "deliver_target_map01_lv006_recycle_01",
@@ -119,7 +121,8 @@
         {
             "source_id": "deliver_target_map02_lv002_recycle_01",
             "name": "火锅探店达人",
-            "depot_id": "domain_2_lv002_depot_1"
+            "depot_id": "domain_2_lv002_depot_1",
+            "yaw": 190
         },
         {
             "source_id": "deliver_target_map02_lv005_01",
@@ -129,7 +132,9 @@
         {
             "source_id": "deliver_target_map02_lv005_02",
             "name": "裴令容",
-            "depot_id": "domain_2_lv005_depot_1"
+            "depot_id": "domain_2_lv005_depot_1",
+            "description": "只能通过滑索抵达，步行不可达",
+            "zipline_only": true
         },
         {
             "source_id": "deliver_target_map02_lv005_03",

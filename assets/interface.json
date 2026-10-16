@@ -1,12 +1,5 @@
 {
     "interface_version": 2,
-    "name": "MaaEnd",
-    "description": "$description.file",
-    "version": "v0.1.0",
-    "contact": "$contact.file",
-    "license": "locales/LICENSE_SHORT.md",
-    "welcome": "https://end.maafw.com/anno.md",
-    "icon": "locales/MaaEnd-Tiny.png",
     "languages": {
         "zh_cn": "locales/interface/zh_cn.json",
         "zh_tw": "locales/interface/zh_tw.json",
@@ -14,6 +7,13 @@
         "ja_jp": "locales/interface/ja_jp.json",
         "ko_kr": "locales/interface/ko_kr.json"
     },
+    "name": "MaaEnd",
+    "icon": "locales/MaaEnd-Tiny.png",
+    "version": "v0.1.0",
+    "contact": "$contact.file",
+    "license": "locales/LICENSE_SHORT.md",
+    "welcome": "https://end.maafw.com/anno.md",
+    "description": "$description.file",
     "telemetry": {
         "sentry": {
             "dsn": "https://bd7fd739c3764eb264d3bfbb298cb56b@o4511806947065856.ingest.us.sentry.io/4511806958665728"
@@ -25,30 +25,15 @@
             "label": "$controller.Win32-Front.label",
             "description": "$controller.Win32-Front.description",
             "type": "Win32",
+            "permission_required": true,
             "win32": {
                 "class_regex": "UnityWndClass",
                 "window_regex": "Endfield",
                 "screencap": "ScreenDC",
                 "mouse": "Seize",
                 "keyboard": "Seize"
-            },
-            "permission_required": true
+            }
         },
-        // Win32-Window-Background: 因游戏更新无法继续适配，已弃用
-        // {
-        //     "name": "Win32-Window-Background",
-        //     "label": "$controller.Win32-Window-Background.label",
-        //     "description": "$controller.Win32-Window-Background.description",
-        //     "type": "Win32",
-        //     "win32": {
-        //         "class_regex": "UnityWndClass",
-        //         "window_regex": "Endfield",
-        //         "screencap": "PrintWindow",
-        //         "mouse": "SendMessageWithWindowPos",
-        //         "keyboard": "PostMessage"
-        //     },
-        //     "permission_required": true
-        // },
         {
             "name": "ADB",
             "label": "$controller.ADB.label",
@@ -66,21 +51,18 @@
             "attach_resource_path": [
                 "./resource_adb",
                 "./resource_cloud_adb"
-            ],
-            "option": [
-                "ClientVersionCloudLocked"
             ]
         },
         {
             "name": "PlayCover",
             "type": "PlayCover",
-            "playcover": {
-                "uuid": "maa.playcover"
-            },
             "attach_resource_path": [
                 "./resource_adb",
                 "./resource_playcover"
-            ]
+            ],
+            "playcover": {
+                "uuid": "maa.playcover"
+            }
         },
         {
             "name": "Linux-Gamescope",
@@ -131,28 +113,28 @@
             "label": "$controller.MacOS-Front.label",
             "description": "$controller.MacOS-Front.description",
             "type": "MacOS",
+            "attach_resource_path": [
+                "./resource_macos"
+            ],
             "macos": {
                 "title_regex": "Endfield",
                 "screencap": "ScreenCaptureKit",
                 "input": "GlobalEvent"
-            },
-            "attach_resource_path": [
-                "./resource_macos"
-            ]
+            }
         },
         {
             "name": "MacOS-Background",
             "label": "$controller.MacOS-Background.label",
             "description": "$controller.MacOS-Background.description",
             "type": "MacOS",
+            "attach_resource_path": [
+                "./resource_macos"
+            ],
             "macos": {
                 "title_regex": "Endfield",
                 "screencap": "ScreenCaptureKit",
                 "input": "PostToPid"
-            },
-            "attach_resource_path": [
-                "./resource_macos"
-            ]
+            }
         }
     ],
     "resource": [
@@ -218,7 +200,7 @@
     "task": [],
     "import": [
         // pretask
-        "tasks/pretasks/GameSetting.json",
+        "tasks/pretasks/LaunchGamePC.json",
         // group: regional_development
         "tasks/OutpostTrading.json",
         "tasks/SeizeDeliveryJobs.json",
@@ -232,6 +214,7 @@
         "tasks/Weapon.json",
         "tasks/BatchUseDetector.json",
         "tasks/EssenceFilter.json",
+        "tasks/DecomposeWeaponEssence.json",
         // group: open_world
         "tasks/ResourceRecycleStation.json",
         "tasks/AutoCollect.json",
@@ -240,9 +223,11 @@
         "tasks/SwitchTeam.json",
         "tasks/ImportBluePrints.json",
         "tasks/ZiplineImport.json",
+        "tasks/SharedZiplineDelete.json",
         "tasks/AeroSalvage.json",
         // group: sanity_sink
         "tasks/AutoEssence/AutoEssence.json",
+        "tasks/AutoEssence/Location/ChooseLocation.json",
         "tasks/AutoEssence/Location/SelectLocation.json",
         "tasks/AutoEssence/Location/Slot1.json",
         "tasks/AutoEssence/Location/VFTheHub.json",
@@ -276,6 +261,7 @@
         "tasks/CreditShopping.json",
         "tasks/AccountSwitch.json",
         // "tasks/DevTest.json", // mxu测试用
+        // "tasks/AdbAutoFightTest.json", // 🧪战斗测试，暂不上架
         // "tasks/WebEvent202605.json", // 该活动已关闭
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",

@@ -12,32 +12,25 @@
         }
     },
     "GotoTriggerPointMaybeTeleport_WLWulingCity": {
-        "desc": "判断是否需要传送到最近锚点",
-        "recognition": {
-            "type": "Or",
+        "desc": "强制传送到最近锚点后前往激发点",
+        "max_hit": 3, // 连续传送重走的上限，计数在 AutoEssenceDispatcher 清零
+        "action": {
+            "type": "Custom",
             "param": {
-                "any_of": [
-                    "__GotoTriggerPointNearAnchor_WLWulingCity",
-                    "__GotoTriggerPointNearTrigger_WLWulingCity"
-                ]
+                "custom_action": "SubTask",
+                "custom_action_param": {
+                    "sub": [
+                        "SceneEnterWorldWulingWulingCity0"
+                    ]
+                }
             }
         },
-        "inverse": true,
         "next": [
-            "[JumpBack]__GotoTriggerPointTeleportOnce_WLWulingCity",
             "GotoTriggerPointMove_WLWulingCity"
         ],
         "focus": {
             "Node.Action.Starting": "✈️准备传送到最近锚点"
         }
-    },
-    "__GotoTriggerPointTeleportOnce_WLWulingCity": {
-        "max_hit": 1,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "next": [
-            "SceneEnterWorldWulingWulingCity0"
-        ]
     },
     "__GotoTriggerPointNearAnchor_WLWulingCity": {
         "desc": "锚点附近",
@@ -255,6 +248,18 @@
                                 957.93,
                                 1401.58
                             ]
+                        },
+                        {
+                            "action": "INTERACT",
+                            "target": [
+                                957.93,
+                                1401.58
+                            ],
+                            "interact_text": {
+                                "node": "__AutoEssenceRecoApproachInteractText"
+                            },
+                            "interact_scan": "__AutoEssenceRecoApproachInteractScan",
+                            "interact_rec": true
                         }
                     ]
                 }
@@ -262,7 +267,10 @@
         },
         "post_delay": 1500,
         "next": [
-            "AutoEssenceInteract"
+            "AutoEssenceDispatcher"
+        ],
+        "on_error": [
+            "[Anchor]AutoEssenceMoveToTriggerPointMaybeTeleport"
         ],
         "focus": {
             "Node.Action.Starting": "🚶正在前往激发点",

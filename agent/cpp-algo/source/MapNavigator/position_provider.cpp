@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cmath>
 
 #include <MaaUtils/Logger.h>
 
@@ -6,6 +7,7 @@
 #include "MapNavigator/controller_info_utils.h"
 #include "controller_type_utils.h"
 #include "latency_observer.h"
+#include "navi_config.h"
 #include "navi_math.h"
 #include "position_provider.h"
 
@@ -52,9 +54,10 @@ bool IsBlackScreen(const cv::Mat& image)
 
 } // namespace
 
-PositionProvider::PositionProvider(MaaController* controller, std::shared_ptr<maplocator::MapLocator> locator)
+PositionProvider::PositionProvider(MaaController* controller, std::shared_ptr<maplocator::MapLocator> locator, HeadingSource heading_source)
     : controller_(controller)
     , locator_(std::move(locator))
+    , heading_source_(heading_source)
     , uses_adb_minimap_roi_(IsAdbLikeControllerType(DetectControllerType(controller_)))
 {
 }
@@ -68,17 +71,44 @@ bool PositionProvider::Capture(
     NaviPosition* out_pos,
     bool force_global_search,
     const std::string& expected_zone_id,
-    const std::vector<maplocator::SearchHint>& search_hints)
+    const std::vector<maplocator::SearchHint>& search_hints,
+    std::optional<double> camera_heading_prior)
+{
+    return captureImpl(out_pos, force_global_search, expected_zone_id, search_hints, heading_source_, false, camera_heading_prior);
+}
+
+bool PositionProvider::captureForStrictGoal(NaviPosition* out_pos, const std::string& expected_zone_id)
+{
+    return captureImpl(out_pos, false, expected_zone_id, {}, HeadingSource::Camera, true);
+}
+
+bool PositionProvider::captureImpl(
+    NaviPosition* out_pos,
+    bool force_global_search,
+    const std::string& expected_zone_id,
+    const std::vector<maplocator::SearchHint>& search_hints,
+    HeadingSource heading_source,
+    bool precise_position,
+    std::optional<double> camera_heading_prior)
 {
     if (out_pos == nullptr) {
         return false;
     }
 
+    out_pos->valid = false;
     last_capture_was_black_screen_ = false;
     const auto capture_started_at = std::chrono::steady_clock::now();
 
     const MaaCtrlId screencap_id = MaaControllerPostScreencap(controller_);
-    MaaControllerWait(controller_, screencap_id);
+    if (screencap_id == MaaInvalidId) {
+        LogWarn << "Position capture failed to dispatch screencap.";
+        return false;
+    }
+    const MaaStatus capture_status = MaaControllerWait(controller_, screencap_id);
+    if (capture_status != MaaStatus_Succeeded) {
+        LogWarn << "Position capture screencap did not succeed." << VAR(screencap_id) << VAR(capture_status);
+        return false;
+    }
     ScopedImageBuffer buffer;
 
     if (!MaaControllerCachedImage(controller_, buffer.Get()) || MaaImageBufferIsEmpty(buffer.Get())) {
@@ -88,6 +118,9 @@ bool PositionProvider::Capture(
 
     cv::Mat image = to_mat(buffer.Get());
     last_capture_was_black_screen_ = IsBlackScreen(image);
+    if (precise_position && last_capture_was_black_screen_) {
+        return false;
+    }
     if (frame_observer_) {
         frame_observer_(image);
     }
@@ -99,24 +132,46 @@ bool PositionProvider::Capture(
 
     maplocator::LocateOptions options;
     options.force_global_search = force_global_search;
+    options.reject_occluded_frames = heading_source != HeadingSource::Camera;
+    options.precise_position = precise_position;
     options.expected_zone_id = expected_zone_id;
     options.search_hints = search_hints;
+    options.camera_heading_prior = camera_heading_prior;
 
     const auto locate_result = locator_->locate(minimap, options);
     const auto locate_done_at = std::chrono::steady_clock::now();
     const int status = static_cast<int>(locate_result.status);
     if (locate_result.position) {
         const auto& position = *locate_result.position;
+        const double cam_rot = locate_result.camRot ? locate_result.camRot->rot : -1.0;
+        const double cam_rot_conf = locate_result.camRot ? locate_result.camRot->confidence : -1.0;
         LogInfo << "MapLocator" << VAR(status) << VAR(locate_result.debugMessage) << VAR(position.zoneId) << VAR(position.x)
-                << VAR(position.y) << VAR(position.score) << VAR(position.sliceIndex) << VAR(position.angle) << VAR(position.latencyMs)
-                << VAR(position.isHeld);
+                << VAR(position.y) << VAR(position.score) << VAR(position.sliceIndex) << VAR(position.angle) << VAR(cam_rot)
+                << VAR(cam_rot_conf) << VAR(position.latencyMs);
     }
     else {
         LogInfo << "MapLocator" << VAR(status) << VAR(locate_result.debugMessage) << "position=null";
     }
     if (locate_result.status != maplocator::LocateStatus::Success || !locate_result.position) {
-        last_capture_was_held_ = false;
-        held_fix_streak_ = 0;
+        return false;
+    }
+
+    if (precise_position
+        && (!std::isfinite(locate_result.position->x) || !std::isfinite(locate_result.position->y)
+            || !std::isfinite(locate_result.position->score) || locate_result.position->score < options.loc_threshold)) {
+        return false;
+    }
+
+    // An unsure camera reading is never the heading source, and on the touch backends never steered on either.
+    const std::optional<double> confident_camera = locate_result.camRot && std::isfinite(locate_result.camRot->confidence)
+                                                           && locate_result.camRot->confidence >= kNavigationCameraMinConfidence
+                                                       ? std::optional<double>(locate_result.camRot->rot)
+                                                       : std::nullopt;
+    std::optional<double> heading = locate_result.rot;
+    if (heading_source == HeadingSource::Camera) {
+        heading = confident_camera;
+    }
+    if (!heading || !std::isfinite(*heading) || *heading < 0.0 || *heading >= 360.0) {
         return false;
     }
 
@@ -129,13 +184,14 @@ bool PositionProvider::Capture(
 
     out_pos->x = locate_result.position->x;
     out_pos->y = locate_result.position->y;
-    out_pos->angle = locate_result.position->angle;
+    out_pos->angle = *heading;
     out_pos->score = locate_result.position->score;
     out_pos->zone_id = locate_result.position->zoneId;
+    // Only the touch backends steer on the camera; the desktop backends keep passing the raw reading, as before.
+    out_pos->camera_angle =
+        uses_adb_minimap_roi_ ? confident_camera : (locate_result.camRot ? std::optional<double>(locate_result.camRot->rot) : std::nullopt);
     out_pos->valid = true;
     out_pos->timestamp = capture_started_at;
-    last_capture_was_held_ = locate_result.position->isHeld;
-    held_fix_streak_ = last_capture_was_held_ ? (held_fix_streak_ + 1) : 0;
 
     // Single chokepoint: every capture path (semantic nodes, the state machine, WaitForFix) funnels
     // through here, and out_pos is always repopulated from the fresh locate result above before this
@@ -173,24 +229,12 @@ bool PositionProvider::WaitForFix(
 void PositionProvider::ResetTracking()
 {
     locator_->resetTrackingState();
-    last_capture_was_held_ = false;
     last_capture_was_black_screen_ = false;
-    held_fix_streak_ = 0;
-}
-
-bool PositionProvider::LastCaptureWasHeld() const
-{
-    return last_capture_was_held_;
 }
 
 bool PositionProvider::LastCaptureWasBlackScreen() const
 {
     return last_capture_was_black_screen_;
-}
-
-int PositionProvider::HeldFixStreak() const
-{
-    return held_fix_streak_;
 }
 
 } // namespace mapnavigator

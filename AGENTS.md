@@ -11,8 +11,9 @@
 > **`docs/zh_cn/developers/coding-standards.md`（编码规范）是代码产出的基准。AI 生成的代码必须符合规范，不应让用户事后纠正。**
 >
 > 1. **合规优先 + 主动提醒**：AI 应在用户指令可能违反规范时主动提醒，给出符合规范的替代方案，但不替代用户的最终判断。例如用户想"加个延迟"→ 提醒优先使用 `post_wait_freezes` + 中间识别节点，但若用户确认确实需要硬延迟，则按用户意图执行；用户想"重试几次"→ 提醒分析根因、修补对应节点，而非盲目重试。
-> 2. **产出即合规**：AI 生成的代码默认应通过 `pnpm check` 和 `pnpm test`，不需要用户手动修正违规写法。
+> 2. **产出即合规**：AI 生成的代码默认应符合规范，不需要用户手动修正违规写法。
 > 3. **信息不足时标注而非瞎编**：缺少截图、ROI 等上下文时，AI 应基于已有信息写出初稿，并明确标注不确定的占位部分，要求用户补充。
+> 4. **验证按需，默认交给 CI**：不要主动跑 `pnpm check` / `pnpm test`，这两个套件由 PR 的 CI 负责，跟进 CI 状态即可。**仅当改动包含 `tests/**` 内容**（新增/修改用例、截图、`hits` / `box` 期望），或用户明确要求时，才在本地先跑 `pnpm test`；此时若还改了 `assets/**`、`tools/schema/**`，一并跑 `pnpm check`。
 >
 > **AI 的默认行为**
 >
@@ -25,7 +26,7 @@
 > | 让 AI 全权负责修 bug 不 review | 产出修复并说明改动逻辑，用户理解并 review 后再提交 |
 > | 让 Go Service 里写大段流程控制 | 将流程逻辑留在 Pipeline JSON，Go 仅处理复杂算法，遵循「Pipeline 管流程，Go 管难点」 |
 > | 整体识别一次然后连点多次 | 每步操作都有独立识别节点，遵循「识别 → 操作 → 再识别」 |
-> | 代码产出完成 | 主动告知可运行的格式化与检查命令：`pnpm format`、`pnpm format:go`、`pnpm check`、`pnpm test` |
+> | 代码产出完成 | 提醒跑格式化：`pnpm format`（JSON/YAML）、`pnpm format:go`（Go）、`pnpm format:md`（Markdown）；**不要**主动跑 `pnpm check` / `pnpm test`，交给 PR 的 CI |
 > | 为验证而生成临时测试文件 | 验证完成后删除，除非用户明确要求保留 |
 > | 新增 / 修改 option 或 Pipeline 节点 | **不要**主动生成 option 的 `description`、Pipeline 的 `focus` 提示字段；仅当用户明确要求时再添加 |
 >
@@ -47,6 +48,7 @@
 - [`assets/resource/image/`](assets/resource/image/): 识别所需的图片资源（基准分辨率 720p）。
 - [`agent/go-service/`](agent/go-service/): 自定义 Go Service 源码。
 - [`assets/locales/`](assets/locales/): 国际化本地化文件（任务名称、UI 文本等）。
+- [`tests/`](tests/): 节点测试用例与测试集（`tests/**/*.json`）；新增或修改识别节点时补充用例，写法见 [`docs/zh_cn/developers/node-testing.md`](docs/zh_cn/developers/node-testing.md)。
 - [`docs/zh_cn/developers/README.md`](docs/zh_cn/developers/README.md): 中文开发者文档索引（阅读路线、文档目录）；英文镜像见 [`docs/en_us/developers/README.md`](docs/en_us/developers/README.md)。
 
 ## 编码规范
@@ -66,6 +68,7 @@
 - **流程控制**：禁止在 Go 中编写大规模的业务流程，流程控制应交由 Pipeline JSON 负责。
 - **注册机制**：新增、重命名或删除自定义动作/识别时，需同步修改对应子包 `register.go`；新增或删除子包时，还需在 `registerAll()` 中接入或移除。
 - **参数极简**：新增或修改 Custom Recognition / Action 时，`custom_recognition_param` / `custom_action_param` 应尽可能简单——用户未明确要求的参数不要自行添加，避免擅自设计大量接口。
+- **句柄生命周期**：回调里的 `ctx` / `tasker` / `controller` / `resource` 只在本次回调内有效；同一回调内 `GetController()` / `GetResource()` 只调用一次并往下传，再次调用会使上一次返回的对象失效。详见 [Go Service 编写指南](.agents/skills/go-service-guide/SKILL.md) 的「句柄生命周期」一节。
 
 ### 3. Cpp Algo 规范
 
@@ -95,6 +98,7 @@
     - 缩进宽度以 `.prettierrc` 为唯一准则，通常是 4 个空格。
     - 数组格式受 `prettier-plugin-multiline-arrays` 插件影响，数组元素必须换行排列（阈值为 1）。
     - 提交前请务必执行格式化，确保代码风格统一。
+- **Markdown 约束**：新增、修改 `.md` 前先读 [docs-guide](.agents/skills/docs-guide/SKILL.md)，按其中的写法和 markdownlint 规则处理。
 
 ## 审查重点
 
@@ -105,6 +109,7 @@
 - **截图效率**：检查 `next` 列表是否足够完善。理想情况下，应能覆盖当前操作后所有可能的预期画面，实现“一次心跳，立即命中”。
 - **坐标合法性**：所有新定义的 `roi` 或 `target` 坐标必须基于 **1280x720** 分辨率。
 - **代码格式化**：确保代码符合 `.prettierrc` 规范，特别是 JSON 中的缩进格式。
+- **文档改动**：按 [docs-guide](.agents/skills/docs-guide/SKILL.md) 检查，特别是中英文文档是否一起改了。
 - **国际化缺失**：检查新增任务是否在 `assets/locales/` 文件夹中配置了多语言文本。
 - **文件夹命名**：检查资源目录下是否有以下划线 `_` 开头的文件夹名（Android 打包逻辑无法处理，需改为普通命名）。
 - **OCR 完整文本**：OCR 节点的 `expected` 默认必须写完整文本，禁止为了"图省事"写片段。仅当 OCR 引擎对完整文本识别不稳定，确需截断/正则才能稳定命中时，才允许写片段，此时必须在 `expected` 数组中加 `// @i18n-skip`，并在数组上方用普通 JSON 注释保留**完整原文**，方便审查与多语言对照。
@@ -120,3 +125,4 @@
 - [MaaFramework 项目接口 V2](https://github.com/MaaXYZ/MaaFramework/raw/refs/heads/main/docs/en_us/3.3-ProjectInterfaceV2.md)
 - [MaaEnd 开发者文档（中文索引）](docs/zh_cn/developers/README.md) · [English index](docs/en_us/developers/README.md)
 - [Go Service `pkg/` 公共包](docs/zh_cn/developers/go-service-pkg.md)（And 解包、条件计算等）
+- [Android 构建环境准备](docs/zh_cn/developers/android-build-env.md)（JDK / Android SDK / NDK / Ninja 安装与环境变量）

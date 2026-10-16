@@ -12,32 +12,25 @@
         }
     },
     "GotoTriggerPointMaybeTeleport_VFOriginLodespring": {
-        "desc": "判断是否需要传送到最近锚点",
-        "recognition": {
-            "type": "Or",
+        "desc": "强制传送到最近锚点后前往激发点",
+        "max_hit": 3, // 连续传送重走的上限，计数在 AutoEssenceDispatcher 清零
+        "action": {
+            "type": "Custom",
             "param": {
-                "any_of": [
-                    "__GotoTriggerPointNearAnchor_VFOriginLodespring",
-                    "__GotoTriggerPointNearTrigger_VFOriginLodespring"
-                ]
+                "custom_action": "SubTask",
+                "custom_action_param": {
+                    "sub": [
+                        "SceneEnterWorldValleyIVOriginLodespring3"
+                    ]
+                }
             }
         },
-        "inverse": true,
         "next": [
-            "[JumpBack]__GotoTriggerPointTeleportOnce_VFOriginLodespring",
             "GotoTriggerPointMove_VFOriginLodespring"
         ],
         "focus": {
             "Node.Action.Starting": "✈️准备传送到最近锚点"
         }
-    },
-    "__GotoTriggerPointTeleportOnce_VFOriginLodespring": {
-        "max_hit": 1,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "next": [
-            "SceneEnterWorldValleyIVOriginLodespring3"
-        ]
     },
     "GotoTriggerPointMove_VFOriginLodespring": {
         "action": {
@@ -45,6 +38,7 @@
             "param": {
                 "custom_action": "MapNavigateAction",
                 "custom_action_param": {
+                    // 不要补 ZONE：路线从 ValleyIV_Base 跨到 L6_109，打完后人停在 L6_109，首点 ZONE 校验必定失败
                     "path": [
                         {
                             "action": "NAVMESH",
@@ -68,6 +62,9 @@
         "next": [
             "GotoTriggerPointMoveExact_VFOriginLodespring"
         ],
+        "on_error": [
+            "[Anchor]AutoEssenceMoveToTriggerPointMaybeTeleport"
+        ],
         "focus": {
             "Node.Action.Starting": "🚶正在前往激发点附近",
             "Node.Action.Succeeded": {
@@ -86,13 +83,22 @@
                 "custom_action_param": {
                     "path": [
                         {
-                            "action": "RUN",
+                            "action": "ZONE",
+                            "zone_id": "ValleyIV_L6_109"
+                        },
+                        {
+                            "action": "INTERACT",
                             "target": [
                                 97.7,
                                 180.36
                             ],
                             "target_tier": "ValleyIV_L6_109",
-                            "strict_arrival": true
+                            "strict_arrival": true,
+                            "interact_text": {
+                                "node": "__AutoEssenceRecoApproachInteractText"
+                            },
+                            "interact_scan": "__AutoEssenceRecoApproachInteractScan",
+                            "interact_rec": true
                         }
                     ]
                 }
@@ -100,7 +106,10 @@
         },
         "post_delay": 1500,
         "next": [
-            "AutoEssenceInteract"
+            "AutoEssenceDispatcher"
+        ],
+        "on_error": [
+            "[Anchor]AutoEssenceMoveToTriggerPointMaybeTeleport"
         ],
         "focus": {
             "Node.Action.Starting": "🚶正在前往激发点",

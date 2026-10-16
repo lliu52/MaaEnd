@@ -7,10 +7,13 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -47,8 +50,10 @@ constexpr char kOffMeshSectionTag[5] = "BOML";
 constexpr char kSurfaceSectionTag[5] = "BSRF";
 constexpr char kGridSectionTag[5] = "BGRD";
 constexpr uint32_t kGeometrySectionVersion = 1;
-constexpr uint16_t kOffMeshSectionVersion = 1;
-constexpr uint16_t kOffMeshRecordSize = 80;
+// v1 = 80 B,尾部 4 B 补零;v2 = 88 B,补零处起写入方向位与两沿三角,前 76 B 不变。
+constexpr uint16_t kOffMeshSectionVersion = 2;
+constexpr uint16_t kOffMeshRecordSizeV1 = 80;
+constexpr uint16_t kOffMeshRecordSizeV2 = 88;
 constexpr size_t kOffMeshHeaderSize = 16;
 constexpr uint16_t kSurfaceSectionVersion = 1;
 constexpr uint16_t kSurfaceRecordSize = 8;
@@ -135,8 +140,9 @@ bool ParseOffMeshSection(const uint8_t* data, size_t size, std::vector<BaseNavOf
     const uint16_t record_size = ReadU16(cursor);
     const uint32_t count = ReadU32(cursor);
     (void)ReadU32(cursor);
-    if (version != kOffMeshSectionVersion || record_size != kOffMeshRecordSize || count != (size - kOffMeshHeaderSize) / kOffMeshRecordSize
-        || size != kOffMeshHeaderSize + static_cast<size_t>(count) * kOffMeshRecordSize) {
+    const uint16_t expect_record_size = version == 1 ? kOffMeshRecordSizeV1 : (version == 2 ? kOffMeshRecordSizeV2 : 0);
+    if (version > kOffMeshSectionVersion || expect_record_size == 0 || record_size != expect_record_size
+        || count != (size - kOffMeshHeaderSize) / record_size || size != kOffMeshHeaderSize + static_cast<size_t>(count) * record_size) {
         return false;
     }
     links->reserve(count);
@@ -158,7 +164,15 @@ bool ParseOffMeshSection(const uint8_t* data, size_t size, std::vector<BaseNavOf
             point.v = ReadF32(cursor);
             point.height = ReadF32(cursor);
         }
-        (void)ReadU32(cursor);
+        if (version >= 2) {
+            link.dir_ok = *cursor++;
+            cursor += 3; // 对齐填充
+            link.start_triangle = ReadU32(cursor);
+            link.end_triangle = ReadU32(cursor);
+        }
+        else {
+            (void)ReadU32(cursor);
+        }
         links->push_back(link);
     }
     return cursor == data + size;
@@ -661,6 +675,28 @@ BaseNavLoadResult ReadNavFileBytes(const std::filesystem::path& path, std::vecto
     return {};
 }
 
+namespace
+{
+
+// 同一份主包按区载入几次时共用格图段字节。
+std::shared_ptr<const std::vector<uint8_t>> SharedSectionBytes(uint64_t file_fnv, const uint8_t* at, size_t size)
+{
+    static std::mutex mutex;
+    static std::unordered_map<uint64_t, std::weak_ptr<const std::vector<uint8_t>>> cache;
+    const std::lock_guard lock(mutex);
+    if (const auto it = cache.find(file_fnv); it != cache.end()) {
+        std::shared_ptr<const std::vector<uint8_t>> hit = it->second.lock();
+        if (hit != nullptr && hit->size() == size && (size == 0 || std::memcmp(hit->data(), at, size) == 0)) {
+            return hit;
+        }
+    }
+    auto fresh = std::make_shared<const std::vector<uint8_t>>(at, at + size);
+    cache[file_fnv] = fresh;
+    return fresh;
+}
+
+}
+
 BaseNavLoadResult LoadBaseNavPack(const std::filesystem::path& path, std::string_view zone_name)
 {
     std::vector<uint8_t> file_bytes;
@@ -736,7 +772,7 @@ BaseNavLoadResult LoadBaseNavPack(const std::filesystem::path& path, std::string
         const uint8_t* at = file_bytes.data() + offset;
         section_raw.emplace_back(at, static_cast<size_t>(size));
         if (std::memcmp(sec.tag.data(), kGridSectionTag, 4) == 0) {
-            sec.bytes.assign(at, at + size);
+            sec.bytes = SharedSectionBytes(file_fnv, at, static_cast<size_t>(size));
         }
         sections.push_back(std::move(sec));
     }
@@ -1114,6 +1150,21 @@ BaseNavLoadResult LoadBaseNavPack(const std::filesystem::path& path, std::string
             return Fail(BaseNavLoadStatus::InvalidSize, "nav off-mesh section is malformed");
         }
     }
+    // 两沿三角是整包下标,按区加载时与 LINK 同一套平移;区外锚点退回哨兵值。
+    if (zone_scoped) {
+        for (BaseNavOffMeshLink& link : off_mesh_links) {
+            const auto rebase = [&](uint32_t& triangle) {
+                if (triangle < selected_first_triangle || triangle >= selected_triangle_end) {
+                    triangle = kBaseNavOffMeshTriangleNone;
+                    return;
+                }
+                triangle -= selected_first_triangle;
+            };
+            rebase(link.start_triangle);
+            rebase(link.end_triangle);
+        }
+    }
+
     std::vector<BaseNavSurface> surfaces;
     for (size_t i = 0; i < sections.size(); ++i) {
         if (std::memcmp(sections[i].tag.data(), kSurfaceSectionTag, 4) == 0) {

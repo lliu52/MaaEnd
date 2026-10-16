@@ -5,8 +5,8 @@
 ## 数据流
 
 ```text
-zmdmap 数据 CI：TableCfg → data/scripts/sell_product_data.py → 发布精简游戏数据 sell_product.json
-MaaEnd：fetch-data.mjs → data/sell_product.json
+zmdmap 数据 CI：TableCfg → tools/zmdmap/datasets/sell_product.py（uv run zmdmap generate）→ 发布精简游戏数据 sell_product.json
+MaaEnd：uv run zmdmap fetch → data/sell_product.json
                       → 本目录生成器 → assets/ 下的生成产物（不要手改）
 ```
 
@@ -57,4 +57,3 @@ pnpm exec maa-pipeline-generate --config pipeline-adb-config.json
 - 新增货品通常只需更新据点交易数据，`sync-locales.mjs` 会自动补齐五语言 `item.*` 键。
 - 新增据点后检查生成的地区 `next`、SceneManager 入口及 Win/ADB 两套产物。
 - 新增地区时先在两套资源包的 `OutpostTrading/` 下手动创建地区子目录再运行生成（生成器只创建 `outputDir`）。
-- 提交前运行 `node --test` 本目录的三个 `*.test.mjs`。

@@ -42,6 +42,22 @@
             }
         }
     },
+    "AutoCollectDigSpace": {
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 49
+            }
+        }
+    },
+    "AutoEssenceCapacityCloseValuables": {
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 53
+            }
+        }
+    },
     "AutoPickFalls": {
         "action": {
             "type": "ClickKey",
@@ -51,6 +67,14 @@
         }
     },
     "AutoPickInteractive": {
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 3
+            }
+        }
+    },
+    "AutoSellPressStockRedistribution": {
         "action": {
             "type": "ClickKey",
             "param": {
@@ -231,6 +255,38 @@
             "type": "ClickKey",
             "param": {
                 "key": 53
+            }
+        }
+    },
+    "SharedZiplineDeleteDismissNoMapMind": {
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 53
+            }
+        }
+    },
+    "StashBackpackUsableItemsLimitedDrag": {
+        "action": {
+            "type": "KeyDown",
+            "param": {
+                "key": 56
+            }
+        }
+    },
+    "StashBackpackUsableItemsLimitedQuickMoveKeyUp": {
+        "action": {
+            "type": "KeyUp",
+            "param": {
+                "key": 56
+            }
+        }
+    },
+    "VisitFriendsPressStockRedistribution": {
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 3
             }
         }
     },
