@@ -34,13 +34,22 @@ func (a *Action) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		log.Warn().Str("component", component).Msg("Telegram is not configured; daily reward screenshot was not sent")
 		return true
 	}
-	if ctx == nil || ctx.GetTasker() == nil || ctx.GetTasker().GetController() == nil {
+	var controller *maa.Controller
+	if ctx != nil {
+		if tasker := ctx.GetTasker(); tasker != nil {
+			controller = tasker.GetController()
+		}
+	}
+	if controller == nil {
 		log.Error().Str("component", component).Msg("Cannot capture daily reward screenshot: controller is unavailable")
 		return true
 	}
 
-	controller := ctx.GetTasker().GetController()
-	controller.PostScreencap().Wait()
+	job, err := controller.PostScreencap()
+	if err != nil || job == nil || !job.Wait().Success() {
+		log.Error().Err(err).Str("component", component).Msg("Daily reward screencap failed; skipping Telegram delivery")
+		return true
+	}
 	screenshot, err := controller.CacheImage()
 	if err != nil {
 		log.Error().Err(err).Str("component", component).Msg("Failed to capture daily reward screenshot")
